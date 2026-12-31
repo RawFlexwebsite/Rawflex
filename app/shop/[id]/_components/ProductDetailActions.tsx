@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation'
 import { SITE } from '@/lib/data'
 import { ShoppingBag, CreditCard, Plus, Minus, Ruler } from 'lucide-react'
 import SizeChartPopup from './SizeChartPopup'
+import {sizeOrder} from '@/lib/catalog'
+import Link from 'next/link'
+import SizeMeasurementTable from '@/components/SizeMeasurementTable'
 
 export type ProductVariant = {
   id: string
@@ -27,6 +30,7 @@ type ProductItem = {
   sizeChart?: {
     imageUrl: string
     title: string
+    measurements?: import("@/lib/catalog").SizeMeasurement[]
   } | null
 }
 
@@ -64,7 +68,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
   const router = useRouter()
   const [quantity, setQuantity] = useState(1)
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
-    product.variants.length > 0 ? product.variants[0] : null
+    null
   )
   const [showSizeChart, setShowSizeChart] = useState(false)
 
@@ -95,7 +99,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
         )
       }
 
-      return Array.from(byDisplayName.values())
+      return Array.from(byDisplayName.values()).sort((a,b)=>sizeOrder(getDisplayName(a.variant_name),getDisplayName(b.variant_name)))
     }
 
     if (!selectedColor) return dedupeVariants(activeVariants)
@@ -110,25 +114,17 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
       !product.colorNames.some(colorName => variantBelongsToColor(variant.variant_name, colorName))
     )
 
-    return dedupeVariants(unscopedVariants.length > 0 ? unscopedVariants : activeVariants)
+    return dedupeVariants(unscopedVariants)
   }, [getDisplayName, product.colorNames, product.variants, selectedColor])
 
-  // Automatically update selected variant when the filtered variants change (e.g., when switching colors)
   React.useEffect(() => {
-    if (filteredVariants.length > 0) {
-      // If current selected variant is not in the filtered list, switch to the first matching one
-      if (!selectedVariant || !filteredVariants.some(v => v.id === selectedVariant.id)) {
-        const firstInStock = filteredVariants.find(v => v.stock_quantity > 0)
-        setSelectedVariant(firstInStock || filteredVariants[0])
-      }
-    } else {
-      setSelectedVariant(null)
-    }
+    setSelectedVariant(prev => prev && filteredVariants.some(v=>v.id===prev.id) ? prev : null)
   }, [filteredVariants])
 
-  // Use the selected variant price, or fallback to 0 (which shouldn't happen)
-  const currentPrice = selectedVariant ? selectedVariant.price : 0
-  const currentOldPrice = selectedVariant ? selectedVariant.original_price : null
+  const available = filteredVariants.filter(v=>v.stock_quantity>0)
+  const priceVariant = selectedVariant || [...(available.length ? available : filteredVariants)].sort((a,b)=>a.price-b.price)[0]
+  const currentPrice = priceVariant?.price ?? null
+  const currentOldPrice = priceVariant?.original_price ?? null
 
   // Find if this exact item+variant+color is already in cart
   const cartItemId = `${product.id}-${selectedVariant?.id || 'default'}`
@@ -136,21 +132,21 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
   const currentQty = cartItem ? cartItem.quantity : 0
 
   const handleAdd = () => {
-    if (product.variants.length > 0 && !selectedVariant) {
+    if (!selectedVariant) {
       showToast("Please select a size/variant first.", "error")
-      return
+      return false
     }
 
-    if (selectedVariant && selectedVariant.stock_quantity < quantity) {
+    if (selectedVariant.stock_quantity < quantity + currentQty) {
       showToast("Not enough stock available for this variant.", "error")
-      return
+      return false
     }
 
     for (let i = 0; i < quantity; i++) {
       addToCart({
         id: product.id,
         name: product.name,
-        price: currentPrice,
+        price: selectedVariant.price,
         image_url: product.image_url,
         category_name: product.category_name,
         variant_id: selectedVariant?.id || undefined,
@@ -158,11 +154,11 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
       })
     }
     showToast(`${quantity} × ${product.name} added to cart successfully!`, "success")
+    return true
   }
 
   const handleBuyNow = () => {
-    handleAdd()
-    router.push('/checkout')
+    if (handleAdd()) router.push('/checkout')
   }
 
   return (
@@ -172,9 +168,9 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
       <div className="flex items-center justify-between pt-3 border-t border-cream-line/50">
         <div className="flex items-baseline gap-3">
           <span className="font-display font-bold text-3xl text-emerald">
-            ₹{currentPrice.toLocaleString('en-IN')}
+            {currentPrice===null?'Unavailable':`₹${currentPrice.toLocaleString('en-IN')}`}
           </span>
-          {currentOldPrice && (
+          {currentOldPrice && currentPrice !== null && currentOldPrice > currentPrice && (
             <span className="text-ink/40 text-lg line-through">
               ₹{currentOldPrice.toLocaleString('en-IN')}
             </span>
@@ -208,7 +204,8 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
             {filteredVariants.map(variant => (
               <button
                 key={variant.id}
-                onClick={() => setSelectedVariant(variant)}
+                onClick={() => {setSelectedVariant(variant);setQuantity(1)}}
+                aria-pressed={selectedVariant?.id===variant.id}
                 disabled={variant.stock_quantity <= 0}
                 className={`relative min-w-[3rem] h-10 px-3 rounded-lg text-[13px] font-bold flex items-center justify-center transition-all duration-300 border-2 overflow-hidden ${
                   selectedVariant?.id === variant.id
@@ -226,6 +223,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
         </div>
       )}
 
+      {!!product.sizeChart?.measurements?.length && <details className="border border-cream-line rounded-md p-3"><summary className="text-sm font-semibold cursor-pointer">View garment measurements</summary><SizeMeasurementTable rows={product.sizeChart.measurements}/></details>}
       {/* Actions */}
       <div className="space-y-4 pt-4 border-t border-cream-line/50">
         {/* Info text if in cart */}
@@ -249,6 +247,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
             </button>
             <span className="px-4 font-semibold text-ink text-sm">{quantity}</span>
             <button
+              disabled={!selectedVariant || quantity + currentQty >= selectedVariant.stock_quantity}
               onClick={() => setQuantity(q => q + 1)}
               className="p-1.5 hover:text-emerald text-ink/60 transition-colors rounded-full hover:bg-cream"
             >
@@ -260,7 +259,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
           <button
             onClick={handleAdd}
-            disabled={product.variants.length > 0 && !selectedVariant}
+            disabled={!selectedVariant || selectedVariant.stock_quantity < quantity + currentQty}
             className="w-full py-3 px-3 bg-emerald text-cream font-body font-semibold rounded-full shadow-card hover:bg-emerald-deep hover:text-emerald transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ShoppingBag className="w-4 h-4" /> Add to Cart
@@ -268,7 +267,7 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
 
           <button
             onClick={handleBuyNow}
-            disabled={product.variants.length > 0 && !selectedVariant}
+            disabled={!selectedVariant || selectedVariant.stock_quantity < quantity + currentQty}
             className="w-full py-3 px-3 border-2 border-emerald text-emerald font-body font-semibold rounded-full hover:bg-emerald hover:text-cream transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <CreditCard className="w-4 h-4" /> Buy Now
@@ -276,6 +275,11 @@ export default function ProductDetailActions({ product, selectedColor = null }: 
         </div>
       </div>
       
+      {!selectedVariant && <p className="text-sm text-ink/70">{available.length ? "Select a size to continue." : "No available sizes for this selection."}</p>}
+      <div className="text-sm text-ink/70 space-y-1">
+        <Link href="/policies/shipping" className="underline hover:text-gold">Shipping & delivery</Link>
+        <span> · </span><Link href="/policies/refund" className="underline hover:text-gold">Returns & exchanges</Link>
+      </div>
       {/* Size Chart Popup */}
       <SizeChartPopup
         isOpen={showSizeChart}

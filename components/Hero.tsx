@@ -119,7 +119,7 @@ export default function Hero({
     <section
       id="home"
       className="relative w-full overflow-hidden bg-[#0a0909]"
-      style={{ minHeight: "100vh" }}
+      style={{ minHeight: "min(92vh, 780px)" }}
     >
       {/* ── Full-bleed environment background ── */}
       <div className="absolute inset-x-0 z-0" style={{ top: "13%", height: "100%" }}>
@@ -165,7 +165,7 @@ export default function Hero({
       {/* ── Main content grid ── */}
       <div
         className="relative z-10 max-w-wrap mx-auto px-5 md:px-10 flex items-start lg:items-center pt-[124px] pb-8 lg:pt-[120px] lg:pb-[60px]"
-        style={{ minHeight: "100vh" }}
+        style={{ minHeight: "min(92vh, 780px)" }}
       >
         <div className="w-full grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 lg:gap-16 items-center">
 
@@ -205,7 +205,7 @@ export default function Hero({
             {/* Sub */}
             <p
               className="mt-3 max-w-[440px] text-[11px] md:text-base leading-relaxed whitespace-pre-line"
-              style={{ color: "rgba(220,215,210,0.65)" }}
+              style={{ color: "rgba(245,245,245,0.85)" }}
             >
               {leftText.subtitle}
             </p>
@@ -214,7 +214,7 @@ export default function Hero({
             <div className="flex justify-start mt-5 lg:mt-9">
               <Link
                 href={leftText.button_link}
-                className="inline-flex items-center gap-2 border border-[#D4A82C] text-[#D4A82C] font-bold text-[10px] md:text-sm tracking-[0.18em] uppercase px-5 py-3 md:px-7 md:py-4 hover:bg-[#D4A82C] hover:text-[#0a0909] transition-all duration-300"
+                className="inline-flex items-center gap-2 bg-[#D4A82C] border border-[#D4A82C] text-[#0a0909] font-bold text-[10px] md:text-sm tracking-[0.18em] uppercase px-5 py-3 md:px-7 md:py-4 hover:bg-[#D4A82C] hover:text-[#0a0909] transition-all duration-300"
               >
                 {leftText.button_text}
                 <svg

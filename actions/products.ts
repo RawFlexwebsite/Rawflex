@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/adminAuth'
 import { v2 as cloudinary } from 'cloudinary'
 import sharp from 'sharp'
 import { revalidatePath } from 'next/cache'
+import {isAudience,isStyle} from '@/lib/catalog'
 import { redirect } from 'next/navigation'
 
 export type ActionResult = {
@@ -258,6 +259,11 @@ export async function createProduct(
 
   const name = formData.get('name') as string
   const categoryId = formData.get('category_id') as string
+  const audience = formData.get('audience')
+  const collectionKeys = formData.getAll('collection_keys')
+  if (audience && !isAudience(audience)) return {error:'Invalid audience'}
+  if (collectionKeys.some(key=>!isStyle(key))) return {error:'Invalid collection'}
+  const storefrontFields = {audience:isAudience(audience)?audience:null, collection_keys:Array.from(new Set(collectionKeys.filter(isStyle)))}
   const shortDescription = formData.get('short_description') as string
   const description = formData.get('description') as string
   const fabric = formData.get('fabric') as string
@@ -291,6 +297,7 @@ export async function createProduct(
     name,
     slug,
     category_id: categoryId || null,
+    ...storefrontFields,
     price: parseFloat(price),
     short_description: shortDescription || null,
     description: description || null,
@@ -361,6 +368,11 @@ export async function updateProduct(
   const id = formData.get('id') as string
   const name = formData.get('name') as string
   const categoryId = formData.get('category_id') as string
+  const audience = formData.get('audience')
+  const collectionKeys = formData.getAll('collection_keys')
+  if (audience && !isAudience(audience)) return {error:'Invalid audience'}
+  if (collectionKeys.some(key=>!isStyle(key))) return {error:'Invalid collection'}
+  const storefrontFields = {audience:isAudience(audience)?audience:null, collection_keys:Array.from(new Set(collectionKeys.filter(isStyle)))}
   const shortDescription = formData.get('short_description') as string
   const description = formData.get('description') as string
   const fabric = formData.get('fabric') as string
@@ -392,6 +404,7 @@ export async function updateProduct(
       name,
       slug,
       category_id: categoryId || null,
+    ...storefrontFields,
       price: parseFloat(price),
       short_description: shortDescription || null,
       description: description || null,

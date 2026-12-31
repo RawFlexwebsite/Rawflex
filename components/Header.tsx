@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { navLinks, SITE } from "@/lib/data";
-import { createClient } from "@/lib/supabase/client";
+import { SITE } from "@/lib/data";
+import { getStorefrontNavigation } from "@/actions/storefront";
+import { styleHref, type Style } from "@/lib/catalog";
+
 import { useCart } from "@/context/CartContext";
 import CartDrawer from "./CartDrawer";
 import { Search, User, ShoppingBag, LogOut, LayoutDashboard } from "lucide-react";
@@ -13,16 +15,6 @@ import { getShippingSettings } from "@/actions/admin/shipping";
 import { getCurrentUserForClient, logoutForClient } from "@/actions/auth";
 import AnnouncementBar from "./AnnouncementBar";
 import { getAnnouncement } from "@/actions/admin/announcements";
-
-const FALLBACK_CATEGORIES = [
-  { id: "new-drops", name: "New Drops" },
-  { id: "best-sellers", name: "Best Sellers" },
-  { id: "oversized-tees", name: "Oversized Tees" },
-  { id: "acid-wash", name: "Acid Wash" },
-  { id: "gym-collection", name: "Gym Collection" },
-  { id: "streetwear-collection", name: "Streetwear Collection" },
-  { id: "limited-edition", name: "Limited Edition" },
-];
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -37,7 +29,15 @@ export default function Header() {
   const [showDesktopSearch, setShowDesktopSearch] = useState(false);
   const router = useRouter();
   const [shipping, setShipping] = useState<any>(null);
-  const [navCategories, setNavCategories] = useState<any[]>(FALLBACK_CATEGORIES);
+  const [navigation, setNavigation] = useState<{styles:{id:Style;name:string}[];hasMen:boolean;hasWomen:boolean}>({styles:[],hasMen:false,hasWomen:false});
+  const navCategories = navigation.styles;
+  const navLinks = [
+    {label:"Shop All",href:"/shop"},
+    {label:"New Drops",href:"/shop?drop=latest"},
+    ...(navigation.hasMen ? [{label:"Men",href:"/shop?audience=men"}] : []),
+    ...(navigation.hasWomen ? [{label:"Women",href:"/shop?audience=women"}] : []),
+    {label:"Collections",href:"/shop"},
+  ];
   const [announcementVisible, setAnnouncementVisible] = useState(true);
 
   useEffect(() => {
@@ -51,24 +51,7 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const supabase = createClient();
-        const { data } = await supabase
-          .from("categories")
-          .select("id, name")
-          .eq("is_active", true)
-          .order("name");
-
-        if (data && data.length > 0) {
-          setNavCategories(data);
-        }
-      } catch (err) {
-        console.error("Error loading header categories:", err);
-      }
-    };
-
-    loadCategories();
+    getStorefrontNavigation().then(setNavigation).catch(()=>{});
   }, []);
 
   useEffect(() => {
@@ -208,45 +191,11 @@ export default function Header() {
                     </Link>
 
                     {/* Dropdown Menu */}
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-[540px] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 z-50">
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-[360px] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-all duration-200 z-50">
                       <div className="bg-panel border border-cream-line rounded-2xl shadow-lg p-6">
-                        <div className="grid grid-cols-2 gap-x-8 gap-y-6">
-                          <div>
-                            <p className="px-1 mb-2 text-[11px] font-bold uppercase tracking-wider text-ink/40">Categories</p>
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                              {navCategories.map((cat: any) => (
-                                <Link
-                                  key={cat.id}
-                                  href={`/shop?category=${cat.id}`}
-                                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-ink/75 hover:bg-cream hover:text-emerald transition-colors"
-                                >
-                                  {cat.name}
-                                </Link>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div>
-                            <p className="px-1 mb-2 text-[11px] font-bold uppercase tracking-wider text-ink/40">Discover</p>
-                            <div className="space-y-2">
-                              <Link
-                                href="/shop"
-                                className="block p-3 rounded-xl bg-cream/60 hover:bg-cream transition-colors"
-                              >
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-gold">New</span>
-                                <p className="font-display font-semibold text-ink text-sm mt-0.5">New Arrivals</p>
-                              </Link>
-                              <Link
-                                href="/shop?featured=true"
-                                className="block p-3 rounded-xl bg-cream/60 hover:bg-cream transition-colors"
-                              >
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-gold">Curated</span>
-                                <p className="font-display font-semibold text-ink text-sm mt-0.5">Featured Pieces</p>
-                              </Link>
-                            </div>
-                          </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {navCategories.map(cat => <Link key={cat.id} href={styleHref(cat.id)} className="px-3 py-3 text-sm font-semibold text-ink hover:text-gold hover:bg-cream rounded">{cat.name}</Link>)}
                         </div>
-
                         <Link
                           href="/shop"
                           className="mt-5 block text-center px-4 py-2.5 rounded-xl bg-emerald text-cream text-sm font-bold hover:bg-emerald-deep hover:text-emerald transition-colors"
@@ -435,6 +384,7 @@ export default function Header() {
                   <div key={link.label} className="border-b border-cream-line py-3.5">
                     <button
                       onClick={() => setMobileCollectionOpen(!mobileCollectionOpen)}
+                      aria-expanded={mobileCollectionOpen}
                       className="w-full flex items-center justify-between font-display text-2xl font-semibold text-ink text-left"
                     >
                       <span>{link.label}</span>
@@ -449,36 +399,13 @@ export default function Header() {
                           {navCategories.map((cat: any) => (
                             <Link
                               key={cat.id}
-                              href={`/shop?category=${cat.id}`}
+                              href={styleHref(cat.id)}
                               onClick={() => setOpen(false)}
                               className="text-base font-semibold text-ink/75 hover:text-emerald"
                             >
                               {cat.name}
                             </Link>
                           ))}
-                        </div>
-                        <div className="flex flex-col gap-3 pt-3 border-t border-cream-line/60">
-                          <Link
-                            href="/shop"
-                            onClick={() => setOpen(false)}
-                            className="text-lg font-semibold text-ink/85 hover:text-emerald"
-                          >
-                            New Arrivals
-                          </Link>
-                          <Link
-                            href="/shop?featured=true"
-                            onClick={() => setOpen(false)}
-                            className="text-lg font-semibold text-ink/85 hover:text-emerald"
-                          >
-                            Featured Pieces
-                          </Link>
-                          <Link
-                            href="/shop"
-                            onClick={() => setOpen(false)}
-                            className="text-lg font-bold text-emerald"
-                          >
-                            Shop All
-                          </Link>
                         </div>
                       </div>
                     )}

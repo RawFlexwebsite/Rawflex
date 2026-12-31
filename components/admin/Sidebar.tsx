@@ -39,6 +39,7 @@ const navItems = [
   { label: 'Reviews', href: '/admin/reviews', icon: Star },
   { label: 'Inquiries', href: '/admin/inquiries', icon: MessageSquare },
   { label: 'Hero Section', href: '/admin/hero-slides', icon: Image },
+  { label: 'Homepage Sections', href: '/admin/homepage-sections', icon: FolderTree },
   { label: 'Home Banner', href: '/admin/home-banner', icon: Images },
   { label: 'Lookbook', href: '/admin/lookbook', icon: BookOpen },
   { label: 'About Section', href: '/admin/about-section', icon: Info },

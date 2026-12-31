@@ -1,139 +1,54 @@
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ShopGrid from './_components/ShopGrid'
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from '@/lib/supabase/admin'
-import { selectDisplayVariant } from '@/lib/productVariants'
+import { getStorefrontCatalog, getBestSellerIds } from '@/lib/storefrontCatalog'
+import { AUDIENCES, STYLES, matchesAudience, resolveStyle } from '@/lib/catalog'
 
-export const metadata = {
-  title: 'Shop Collection | RAWFLEX',
-  description: 'Browse the RAWFLEX collection — oversized tees, acid wash edits, gym wear and limited streetwear drops.',
+type SearchParams = { category?: string; style?: string; audience?: string; search?: string; featured?: string; drop?: string }
+
+function heading(params: SearchParams, style: string) {
+  if (params.search) return 'Search Results'
+  if (params.drop === 'latest') return 'New Drops'
+  if (params.drop === 'best') return 'Best Sellers'
+  if (params.featured === 'true') return 'Featured Tees'
+  const audience = params.audience === 'men' ? "Men’s" : params.audience === 'women' ? "Women’s" : ''
+  return [audience, STYLES.find(s => s.id === style)?.name || 'Oversized Tees'].filter(Boolean).join(' ')
+}
+export async function generateMetadata({searchParams}: {searchParams: Promise<SearchParams>}) {
+  const params = await searchParams
+  const style = STYLES.find(s => s.id === params.style)
+  return {title: heading(params, style?.id || '') + ' | RAWFLEX', description: style?.description || 'Shop RAWFLEX premium oversized T-shirts.', robots: params.search ? {index:false,follow:true} : undefined}
 }
 
-function isOversizedCategory(category: any) {
-  const categoryText = `${category.id || ''} ${category.slug || ''} ${category.name || ''}`.toLowerCase()
-  return categoryText.includes('oversize')
-}
-
-export default async function ShopPage({
-  searchParams,
-}: {
-  searchParams: { category?: string; search?: string; featured?: string }
-}) {
-  const supabase = await createClient();
-  const adminSupabase = createAdminClient();
-
-  const resolvedSearchParams = await searchParams;
-  const searchQuery = resolvedSearchParams.search || '';
-  const featuredOnly = resolvedSearchParams.featured === 'true';
-
-  let productsQuery = supabase
-    .from("products")
-    .select(`
-      id, name, slug, category_id, is_active, badge, rating, price, oldPrice, featured_image_url, color_group_id, color_name, created_at,
-      product_images ( image_url ),
-      product_variants ( id, variant_name, price, original_price, stock_quantity, is_active )
-    `)
-    .eq("is_active", true)
-    .order('created_at', { ascending: false });
-
-  if (searchQuery) {
-    productsQuery = productsQuery.ilike('name', `%${searchQuery}%`);
+export default async function ShopPage({searchParams}: {searchParams: Promise<SearchParams>}) {
+  const params = await searchParams
+  const {products, categories, styles} = await getStorefrontCatalog()
+  const selectedStyle = resolveStyle(params.style || '', params.category || '', categories)
+  const audience = AUDIENCES.includes(params.audience as any) ? params.audience! : ''
+  const search = (params.search || '').trim().toLowerCase()
+  let results = products.filter(p => matchesAudience(p.audience,audience) && (!search || [p.name,p.category_name,...p.colors.map(c=>c.name)].join(' ').toLowerCase().includes(search)))
+  if (params.drop === 'latest') results = results.slice(0,12)
+  if (params.drop === 'best') {
+    const rank = await getBestSellerIds()
+    results = results.filter(p=>rank.includes(p.id)).sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id))
   }
-
-  if (featuredOnly) {
-    productsQuery = productsQuery.eq('is_featured', true);
-  }
-
-  const { data: productsData } = await productsQuery;
-
-  const { data: categoriesData } = await adminSupabase
-    .from("categories")
-    .select("*")
-    .order('name');
-
-  const colorGroupCounts = (productsData || []).reduce((acc: any, p: any) => {
-    if (p.color_group_id) acc[p.color_group_id] = (acc[p.color_group_id] || 0) + 1;
-    return acc;
-  }, {});
-
-  // Helper to parse colors list
-  const parseProductColors = (colorNameField: string | null) => {
-    if (!colorNameField) return []
-    try {
-      if (colorNameField.startsWith('[')) {
-        const parsed = JSON.parse(colorNameField) as { name: string; hex: string }[]
-        return parsed.map(c => ({ name: c.name.trim(), hex: c.hex || '#E6DAC4' })).filter(c => c.name)
-      }
-    } catch (e) {}
-    return colorNameField.split(',').map(c => ({ name: c.trim(), hex: '#E6DAC4' })).filter(c => c.name)
-  }
-
-  const products = (productsData || []).map((p: any) => {
-    const variant = selectDisplayVariant(p.product_variants)
-
-    return {
-      id: p.id,
-      variant_id: variant?.id || null,
-      name: p.name,
-      slug: p.slug,
-      category_id: p.category_id,
-      is_active: p.is_active,
-      image_url: p.featured_image_url || p.product_images?.[0]?.image_url || "/image.png",
-      price: variant?.price || p.price || 0,
-      oldPrice: variant?.original_price || p.oldPrice || undefined,
-      badge: p.badge,
-      rating: p.rating || 5,
-      colors: parseProductColors(p.color_name),
-      colorCount: p.color_group_id ? colorGroupCounts[p.color_group_id] || 1 : 1,
-    }
-  });
-
-  const allProducts = products;
-
-  const categories = (categoriesData || []).filter(
-    (category: any) => category.is_active || isOversizedCategory(category)
-  );
-  const categoryParam = resolvedSearchParams.category || '';
-  const selectedCategory = categoryParam
-    ? categories.find((category: any) => category.id === categoryParam || category.slug === categoryParam)?.id || categoryParam
-    : '';
-
+  if (params.featured === 'true') results = results.filter(p=>p.is_featured)
+  const title = heading(params,selectedStyle)
   return (
     <>
-      <Header />
-      <main className="min-h-screen bg-cream pt-[108px] md:pt-[120px]">
-        
-        {/* Shop Hero Banner */}
-        <section className="relative w-full h-[160px] md:h-[200px] bg-emerald-deep flex items-center justify-center overflow-hidden border-b border-cream-line">
-          <div className="absolute inset-0 bg-gradient-to-tr from-black/85 via-black/60 to-black/85" />
-          
-          <div className="relative z-10 text-center px-5">
-            <div className="eyebrow justify-center inline-flex items-center gap-2 mb-3 text-gold-light">
-              <span className="h-px w-6 bg-gold" />
-              Complete Collection
-              <span className="h-px w-6 bg-gold" />
-            </div>
-            <h1 className="font-display font-bold text-3xl md:text-5xl text-white tracking-wide">
-              Shop the Drop
-            </h1>
-            <p className="mt-4 text-white/70 font-body text-sm md:text-base max-w-lg mx-auto">
-              Heavyweight streetwear, one-of-one washes and limited drops. Built different.
-            </p>
-          </div>
+      <Header/>
+      <main className="min-h-screen bg-[#090909] pt-[108px] md:pt-[120px]">
+        <section className="border-b border-white/10 px-5 py-9 md:py-12 text-center">
+          <h1 className="font-display text-3xl md:text-5xl font-bold text-white">{title}</h1>
+          <p className="mt-3 text-white/65 text-sm md:text-base">
+            {search ? 'Results for “' + params.search + '”' : STYLES.find(s=>s.id===selectedStyle)?.description || 'Premium oversized T-shirts by RAWFLEX.'}
+          </p>
         </section>
-
-        <div className="max-w-wrap mx-auto px-5 md:px-8 py-10 md:py-16">
-
-          <ShopGrid 
-            initialProducts={allProducts} 
-            categories={categories} 
-            selectedCategory={selectedCategory} 
-          />
-
+        <div className="max-w-wrap mx-auto px-4 md:px-8 py-8 md:py-12">
+          <ShopGrid key={JSON.stringify([params.audience,params.drop,params.featured,params.search])} initialProducts={results} categories={styles} selectedCategory={selectedStyle}/>
         </div>
       </main>
-      <Footer />
+      <Footer/>
     </>
   )
 }

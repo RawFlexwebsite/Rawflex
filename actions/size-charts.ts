@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdmin } from '@/lib/adminAuth'
 import { v2 as cloudinary } from 'cloudinary'
 import { revalidatePath } from 'next/cache'
+import {parseSizeMeasurements} from '@/lib/catalog'
 
 export type ActionResult = {
   error?: string
@@ -364,4 +365,19 @@ export async function updateProductSizeChartSettings(
 
   revalidatePath(`/admin/products/${productId}/edit`)
   return { success: true }
+}
+
+export async function saveGlobalSizeMeasurements(_prevState: ActionResult, formData:FormData): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  if (admin.ok === false) return {error:admin.error}
+  let measurements
+  try {measurements = parseSizeMeasurements(String(formData.get('measurements') || ''))}
+  catch(error) {return {error:error instanceof Error ? error.message : 'Invalid measurements'}}
+  const {data,error}=await admin.adminClient.from('size_charts').update({measurements})
+    .eq('is_global',true).eq('is_active',true).select('id').maybeSingle()
+  if(error||!data) return {error:error?.message || 'Create and activate the global chart first.'}
+  revalidatePath('/admin/size-chart')
+  revalidatePath('/size-guide')
+  revalidatePath('/shop/[id]','page')
+  return {success:true}
 }

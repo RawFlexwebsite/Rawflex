@@ -1,7 +1,7 @@
 'use client'
 
-import { useActionState, useState } from 'react'
-import { createOrUpdateGlobalSizeChart, uploadSizeChartImage, deleteSizeChart, getAllSizeCharts, type ActionResult } from '@/actions/size-charts'
+import { useActionState, useState, useTransition } from 'react'
+import { createOrUpdateGlobalSizeChart, saveGlobalSizeMeasurements, uploadSizeChartImage, deleteSizeChart, getAllSizeCharts, type ActionResult } from '@/actions/size-charts'
 import Image from 'next/image'
 import { Loader2, Image as ImageIcon, Trash2, Save, X, Check, AlertCircle } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
@@ -75,6 +75,9 @@ export default function SizeChartManager({ initialCharts = [] }: SizeChartManage
 
   // Find global chart
   const globalChart = charts.find(c => c.is_global)
+  const [measureState,measureAction] = useActionState<ActionResult,FormData>(saveGlobalSizeMeasurements,{})
+  const [measurePending,startMeasureTransition] = useTransition()
+
 
   return (
     <div className="space-y-6">
@@ -140,6 +143,16 @@ export default function SizeChartManager({ initialCharts = [] }: SizeChartManage
             )}
           </div>
 
+          {globalChart && <div className="bg-panel rounded-xl border border-cream-line p-6">
+            <h2 className="font-semibold text-ink mb-3">Accessible size measurement table (optional)</h2>
+            <p className="text-sm text-ink/70 mb-3">Enter verified garment measurements in inches, one size per line: Size, Chest circumference, Front length. This adds a readable table without replacing the existing chart image.</p>
+            <form action={data=>startMeasureTransition(()=>measureAction(data))} className="space-y-3">
+              <textarea name="measurements" rows={5} defaultValue={(globalChart.measurements||[]).map(r=>[r.size,r.chest,r.length].join(', ')).join('\n')} placeholder="S, chest, length" className="w-full bg-panel border border-cream-line rounded p-3 text-ink"/>
+              {measureState.error&&<p role="alert" className="text-red-500 text-sm">{measureState.error}</p>}
+              {measureState.success&&<p role="status" className="text-green-500 text-sm">Measurements saved.</p>}
+              <button type="submit" disabled={measurePending} className="admin-primary-action px-4 py-2 rounded">{measurePending?'Saving…':'Save size table'}</button>
+            </form>
+          </div>}
           {/* Upload New Global Chart */}
           <div className="bg-panel rounded-xl border border-cream-line p-6 space-y-5">
             <h2 className="text-base font-semibold text-ink">Update Global Size Chart</h2>

@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server"
 import { getSampleImages } from '@/lib/samples'
 import { getProductSizeChartPublic } from '@/actions/size-charts'
 import { selectDisplayVariant } from '@/lib/productVariants'
+import { styleForCategory, styleHref, STYLES, productHref, type SizeMeasurement } from '@/lib/catalog'
 
 const SAMPLE_CATEGORIES: Record<string, { name: string; description: string; price: number; originalPrice?: number }> = {
   'new-drops': {
@@ -116,14 +117,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
   let { data: product } = await supabase
     .from("products")
-    .select("name, seo_title, seo_description, seo_keywords, featured_image_url")
+    .select("id, slug, name, seo_title, seo_description, seo_keywords, featured_image_url")
     .eq("id", id)
     .single()
 
   if (!product) {
     const { data: slugProduct } = await supabase
       .from("products")
-      .select("name, seo_title, seo_description, seo_keywords, featured_image_url")
+      .select("id, slug, name, seo_title, seo_description, seo_keywords, featured_image_url")
       .eq("slug", id)
       .single()
     product = slugProduct
@@ -139,6 +140,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title,
     description,
     keywords,
+    alternates: {canonical: `https://www.rawflex.in${productHref(product)}`},
     openGraph: {
       title,
       description,
@@ -152,7 +154,7 @@ function renderProductPage(
   categoryName: string,
   similarProducts: any[],
   reviews: any[],
-  sizeChart: { imageUrl: string; title: string } | null
+  sizeChart: { imageUrl: string; title: string; measurements?: SizeMeasurement[] } | null
 ) {
   // Compile image array
   let images: { image_url: string; color_name?: string | null }[] = []
@@ -188,6 +190,8 @@ function renderProductPage(
   faqs.sort((a: any, b: any) => a.display_order - b.display_order)
 
   const variants = productData.product_variants || []
+  const approvedRatings = reviews.map(r=>Number(r.rating)).filter(r=>r>=1&&r<=5)
+  const averageRating = approvedRatings.length ? approvedRatings.reduce((a,b)=>a+b,0)/approvedRatings.length : null
 
   return (
     <>
@@ -201,7 +205,7 @@ function renderProductPage(
             <ChevronRight className="w-3.5 h-3.5" />
             <Link href="/shop" className="hover:text-emerald transition-colors">Shop</Link>
             <ChevronRight className="w-3.5 h-3.5" />
-            <Link href={`/shop?category=${productData.category_id}`} className="hover:text-emerald transition-colors capitalize">
+            <Link href={productData.storefrontStyle ? styleHref(productData.storefrontStyle) : "/shop"} className="hover:text-emerald transition-colors capitalize">
               {categoryName}
             </Link>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -227,8 +231,9 @@ function renderProductPage(
                 product={{
                   id: productData.id,
                   name: productData.name,
-                  badge: productData.badge,
-                  rating: productData.rating,
+                  badge: /^(limited edition|premium)$/i.test(productData.badge || "") ? productData.badge : null,
+                  rating: averageRating,
+                  reviewCount: approvedRatings.length,
                   short_description: productData.short_description,
                   colors: colors,
                 }}
@@ -412,11 +417,13 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
   const { data: category } = await supabase
     .from("categories")
-    .select("name")
+    .select("*")
     .eq("id", productData.category_id)
     .single();
 
-  const categoryName = category?.name || productData.category_id;
+  const storefrontStyle = styleForCategory(category);
+  productData.storefrontStyle = storefrontStyle;
+  const categoryName = STYLES.find(s=>s.id===storefrontStyle)?.name || category?.name || "Oversized Tees";
 
   // Fetch size chart
   const sizeChartResult = await getProductSizeChartPublic(productData.id)
@@ -424,7 +431,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   if (sizeChartResult.success && sizeChartResult.data) {
     sizeChart = {
       imageUrl: sizeChartResult.data.image_url,
-      title: sizeChartResult.data.name || 'Size Chart'
+      title: sizeChartResult.data.name || 'Size Chart',
+      measurements: sizeChartResult.data.measurements
     }
   }
 
@@ -446,10 +454,11 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
     return {
       id: p.id,
+      slug: p.slug,
       name: p.name,
       category_id: p.category_id,
       image_url: p.featured_image_url || (p.product_images?.[0]?.image_url) || "/image.png",
-      badge: p.badge,
+      badge: /^(limited edition|premium)$/i.test(p.badge || "") ? p.badge : undefined,
       price: variant?.price || 0,
       oldPrice: variant?.original_price || undefined
     }
@@ -460,13 +469,13 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     .from('reviews')
     .select(`
       id, rating, review_text, created_at,
-      profiles:user_id ( full_name, email )
+      profiles:user_id ( full_name )
     `)
     .eq('product_id', productData.id)
     .eq('is_approved', true)
     .order('created_at', { ascending: false });
 
-  const reviews = (reviewsData || []).map((review: any) => ({
+  const reviews = (reviewsData || []).filter(r=>Number(r.rating)>=1 && Number(r.rating)<=5).map((review: any) => ({
     ...review,
     comment: review.review_text,
   }));

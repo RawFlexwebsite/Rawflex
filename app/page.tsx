@@ -6,40 +6,16 @@ import NewDrops from "@/components/NewDrops";
 import BestSellersLookbook from "@/components/BestSellersLookbook";
 import Footer from "@/components/Footer";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { selectDisplayVariant } from "@/lib/productVariants";
+import { getStorefrontCatalog, getBestSellerIds } from "@/lib/storefrontCatalog";
+import { matchesAudience, normalizeHomeSections } from "@/lib/catalog";
+import Link from "next/link";
 
 export const revalidate = 60;
 
-const PRODUCT_SELECT = `
-  id, name, slug, category_id, is_featured, is_active, badge, rating, color_name,
-  product_images ( image_url ),
-  product_variants ( id, variant_name, price, original_price, stock_quantity, is_active )
-`;
-
-const HOME_CATEGORY_LIMIT = 7;
-
-function isOversizedTshirtCategory(category: any) {
-  const categoryText = `${category.id || ""} ${category.slug || ""} ${category.name || ""}`.toLowerCase();
-
-  return categoryText.includes("oversize");
-}
-
-function isNewDropsCategory(category: any) {
-  const categoryText = `${category.id || ""} ${category.slug || ""} ${category.name || ""}`.toLowerCase();
-
-  return categoryText.includes("new") && categoryText.includes("drop");
-}
-
-function isBestSellersCategory(category: any) {
-  const categoryText = `${category.id || ""} ${category.slug || ""} ${category.name || ""}`.toLowerCase();
-
-  return categoryText.includes("best") && categoryText.includes("seller");
-}
-
 const DEFAULT_HERO_LEFT_TEXT = {
-  eyebrow: "NEW SEASON '24",
-  headline_top: "MADE FOR",
-  headline_accent: "THE STREETS",
+  eyebrow: "BUILT DIFFERENT. WORN BOLD.",
+  headline_top: "WEAR YOUR",
+  headline_accent: "RAW",
   subtitle: "Oversized silhouettes. Premium fabrics.\nDesigned to move with you.",
   button_text: "SHOP NOW",
   button_link: "/shop",
@@ -51,7 +27,7 @@ const DEFAULT_OVERSIZED_SECTION = {
   headline_accent: "ALWAYS.",
   subtitle: "Relaxed fit. Maximum impact.",
   button_text: "SHOP OVERSIZED",
-  button_link: "/shop?category=oversized-tees",
+  button_link: "/shop",
 };
 
 function heroLeftText(settings: any) {
@@ -76,7 +52,7 @@ function oversizedSectionSettings(settings: any) {
     headline_accent: source.headline_accent || DEFAULT_OVERSIZED_SECTION.headline_accent,
     subtitle: source.subtitle || DEFAULT_OVERSIZED_SECTION.subtitle,
     button_text: source.button_text || DEFAULT_OVERSIZED_SECTION.button_text,
-    button_link: source.button_link || DEFAULT_OVERSIZED_SECTION.button_link,
+    button_link: source.button_link === "/shop?category=oversized-tees" ? "/shop" : source.button_link || DEFAULT_OVERSIZED_SECTION.button_link,
   };
 }
 
@@ -84,19 +60,15 @@ export default async function Home() {
   const supabase = createAdminClient();
 
   const [
-    { data: categoriesData },
-    { data: allProducts },
+    catalog,
+    bestSellerIds,
     { data: heroSlidesData },
     { data: settingsData },
     { data: homeBannerImagesData },
     { data: lookbookImagesData, error: lookbookImagesError },
   ] = await Promise.all([
-    supabase.from("categories").select("*"),
-    supabase
-      .from("products")
-      .select(PRODUCT_SELECT)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false }),
+    getStorefrontCatalog(),
+    getBestSellerIds(),
     supabase
       .from("hero_slides")
       .select("*")
@@ -105,7 +77,7 @@ export default async function Home() {
       .order("created_at", { ascending: true }),
     supabase
       .from("settings")
-      .select("home_banner_enabled, announcements")
+      .select("*")
       .eq("id", "site_settings")
       .single(),
     supabase
@@ -122,74 +94,21 @@ export default async function Home() {
       .order("created_at", { ascending: true }),
   ]);
 
-  // Product counts per category
-  const productCounts = (allProducts || []).reduce((acc: any, p: any) => {
-    acc[p.category_id] = (acc[p.category_id] || 0) + 1;
-    return acc;
-  }, {});
-
-  const adminCategories = categoriesData || [];
-  const activeHomeCategories = adminCategories.filter(
-    (category: any) => category.is_active || isOversizedTshirtCategory(category)
-  );
-  const categories = activeHomeCategories.map((c: any) => ({
-    ...c,
-    count: `${productCounts[c.id] || 0} styles`,
-  }));
-  const oversizedCategory = categories.find(isOversizedTshirtCategory);
-  const homeCategories = oversizedCategory
-    ? [
-        ...categories
-          .filter((category: any) => category.id !== oversizedCategory.id)
-          .slice(0, HOME_CATEGORY_LIMIT - 1),
-        oversizedCategory,
-      ]
-    : categories.slice(0, HOME_CATEGORY_LIMIT);
-
-  const categoryName = (id: string) =>
-    adminCategories.find((c: any) => c.id === id)?.name || id;
-
-  const formatProducts = (rows: any[]) =>
-    (rows || []).map((p: any) => {
-      const variant = selectDisplayVariant(p.product_variants);
-      const price = variant?.price || p.price || 0;
-      const original = variant?.original_price || p.oldPrice || null;
-      return {
-        id: p.id,
-        variant_id: variant?.id || null,
-        category_id: p.category_id,
-        slug: p.slug,
-        name: p.name,
-        price,
-        sale_price: original && original > price ? original : null,
-        image_url: p.featured_image_url || p.product_images?.[0]?.image_url || "/image.png",
-        badge: p.badge || "New",
-        rating: p.rating || 4.9,
-        review_count: p.review_count || 24,
-        is_featured: p.is_featured || false,
-        category_name: categoryName(p.category_id),
-      };
-    });
-
-  const products = formatProducts(allProducts || []);
-
-  // New drops: products assigned to the admin "New Drops" category
-  const newDropsCategory = adminCategories.find(isNewDropsCategory);
-  const newDropItems = newDropsCategory
-    ? products.filter((p) => p.category_id === newDropsCategory.id).slice(0, 4)
-    : [];
-
-  const bestSellersCategory = adminCategories.find(isBestSellersCategory);
-  const bestSellers = bestSellersCategory
-    ? products.filter((p) => p.category_id === bestSellersCategory.id).slice(0, 6)
-    : products.filter((p) => p.is_featured).slice(0, 6);
+  const homeCategories = catalog.styles;
+  const products = catalog.products;
+  const newDropItems = products.slice(0, 4);
+  const ranked = bestSellerIds.flatMap(id => products.filter(p => p.id === id));
+  const bestSellers = (ranked.length ? ranked : products.filter(p => p.is_featured)).slice(0, 4);
+  const hasSales = ranked.length > 0;
+  const hasMen = products.some(p => matchesAudience(p.audience, 'men'));
+  const hasWomen = products.some(p => matchesAudience(p.audience, 'women'));
 
   const heroSlides = (heroSlidesData || [])
     .filter((s: any) => !s.position || s.position === "right")
     .map((s: any) => ({
       id: s.id,
       image_url: s.image_url,
-      title: s.title,
+      title: !s.title || /^rawflex$/i.test(s.title.trim()) ? "Explore the collection" : s.title,
       subtitle: s.subtitle,
       button_text: s.button_text,
       button_link: s.button_link,
@@ -208,14 +127,22 @@ export default async function Home() {
         backgroundImages={showHomeBanner ? homeBannerImages : []}
         leftText={heroText}
       />
-      <Categories categories={homeCategories} />
-      <NewDrops products={newDropItems} categoryId={newDropsCategory?.id} />
-      <OversizedPromo settings={oversizedSettings} />
-      <BestSellersLookbook
-        products={bestSellers}
-        categoryId={bestSellersCategory?.id}
-        lookbookImages={lookbookImages}
-      />
+      <div className="flex flex-wrap justify-center gap-x-8 gap-y-2 bg-[#151515] border-y border-white/10 px-4 py-3 text-xs md:text-sm text-white/80">
+        <Link href="/policies/shipping" className="hover:text-gold">Pan-India shipping</Link>
+        <Link href="/policies/refund" className="hover:text-gold">7-day returns on eligible items</Link>
+        <Link href="/size-guide" className="hover:text-gold">Size &amp; fit guide</Link>
+      </div>
+      {normalizeHomeSections(settingsData?.homepage_section_order).map(section=>{
+        if (section === 'collections') return <Categories key={section} categories={homeCategories}/>;
+        if (section === 'latest') return <NewDrops key={section} products={newDropItems}/>;
+        if (section === 'audience') return (hasMen || hasWomen) ? <section key={section} className="max-w-wrap mx-auto px-4 md:px-8 py-5 flex gap-3">
+          {hasMen && <Link href="/shop?audience=men" className="flex-1 py-4 text-center border border-white/15 text-white font-semibold rounded">Shop Men →</Link>}
+          {hasWomen && <Link href="/shop?audience=women" className="flex-1 py-4 text-center border border-white/15 text-white font-semibold rounded">Shop Women →</Link>}
+        </section> : null;
+        if (section === 'featured') return <BestSellersLookbook key={section} products={bestSellers} hasSales={hasSales} lookbookImages={lookbookImages}/>;
+        if (section === 'brand') return <OversizedPromo key={section} settings={oversizedSettings}/>;
+        return null;
+      })}
       <Footer />
     </main>
   );

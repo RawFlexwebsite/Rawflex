@@ -1,11 +1,13 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import {getShippingSettings} from "@/actions/admin/shipping";
 
 export const metadata = {
   title: 'Shipping & Delivery Policy | RAWFLEX',
 }
 
-export default function ShippingPolicy() {
+export default async function ShippingPolicy() {
+  const shipping = await getShippingSettings();
   return (
     <main className="overflow-x-hidden pt-[108px] md:pt-[120px] bg-cream min-h-screen flex flex-col">
       <Header />
@@ -33,7 +35,7 @@ export default function ShippingPolicy() {
 
           <h3 className="font-display font-semibold text-xl text-ink mt-8 mb-4">3. Shipping Charges</h3>
           <p>
-            We offer free standard shipping on all orders above ₹3,000. For orders below this amount, a flat shipping fee of ₹150 applies. 
+            Standard shipping is free on qualifying orders of ₹{Number(shipping.free_threshold).toLocaleString('en-IN')} or more. Otherwise, standard shipping costs ₹{Number(shipping.flat_rate).toLocaleString('en-IN')}. Any applicable payment-method charges will be shown before checkout. 
           </p>
 
           <h3 className="font-display font-semibold text-xl text-ink mt-8 mb-4">4. Tracking Your Order</h3>

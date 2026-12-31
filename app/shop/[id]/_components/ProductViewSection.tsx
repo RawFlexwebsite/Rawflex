@@ -24,6 +24,7 @@ type ProductViewSectionProps = {
     name: string
     badge: string | null
     rating: number | null
+    reviewCount: number
     short_description: string | null
     colors: { name: string; hex: string }[]
   }
@@ -34,6 +35,7 @@ type ProductViewSectionProps = {
   sizeChart?: {
     imageUrl: string
     title: string
+    measurements?: import("@/lib/catalog").SizeMeasurement[]
   } | null
 }
 
@@ -91,14 +93,14 @@ export default function ProductViewSection({
             {product.name}
           </h1>
 
-          {!!product.rating && (
+          {product.reviewCount > 0 && product.rating !== null ? (
             <div className="mt-2 flex items-center gap-1.5 text-sm text-ink/60">
-              <div className="flex text-gold">★★★★★</div>
-              <span className="font-semibold text-ink">{product.rating} ★</span>
+              <span className="text-gold" aria-hidden="true">★</span>
+              <span className="font-semibold text-ink">{product.rating.toFixed(1)}/5</span>
               <span className="text-ink/30">|</span>
-              <span>Verified</span>
+              <span>{product.reviewCount} approved {product.reviewCount===1?"review":"reviews"}</span>
             </div>
-          )}
+          ) : <p className="mt-2 text-sm text-ink/60">No reviews yet</p>}
         </div>
 
         {/* Dynamic Color Selector */}
@@ -145,6 +147,7 @@ export default function ProductViewSection({
             colorNames: uniqueColors.map(color => color.name),
             sizeChart: sizeChart,
           }}
+          key={selectedColor || "default"}
           selectedColor={selectedColor}
         />
 

@@ -26,7 +26,7 @@ export default async function CategoriesPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Categories</h1>
           <p className="text-ink/60 text-sm mt-0.5">
-            Manage your product categories
+            Manage design categories, their storefront collection and homepage order.
           </p>
         </div>
         <Link

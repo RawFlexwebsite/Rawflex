@@ -7,6 +7,7 @@ import Image from 'next/image'
 import { Save, ArrowLeft, Image as ImageIcon, Loader2, X } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
 import type { Category } from '@/types/database'
+import { STYLES, styleForCategory } from '@/lib/catalog'
 
 interface CategoryFormProps {
   category?: Category
@@ -56,7 +57,7 @@ export default function CategoryForm({ category }: CategoryFormProps) {
             required
             maxLength={100}
             defaultValue={category?.name || ''}
-            placeholder="e.g. Whole Spices"
+            placeholder="e.g. 5AM Club"
             className="w-full px-4 py-2.5 rounded-xl border border-cream-line bg-panel text-ink placeholder:text-ink/30 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 transition-all duration-200"
           />
           <p className="text-xs text-ink/40 mt-1.5">
@@ -83,6 +84,16 @@ export default function CategoryForm({ category }: CategoryFormProps) {
           />
         </div>
 
+        <div className="grid md:grid-cols-2 gap-4">
+          <div><label htmlFor="storefront-style" className="block text-sm font-medium text-ink/80 mb-2">Storefront collection</label>
+            <select id="storefront-style" name="storefront_style" defaultValue={category?.storefront_style || styleForCategory(category) || ''} className="w-full p-3 bg-panel border border-cream-line rounded-xl">
+              <option value="">Automatic (from category name)</option>{STYLES.map(style=><option key={style.id} value={style.id}>{style.name}</option>)}
+            </select>
+          </div>
+          <div><label htmlFor="storefront-order" className="block text-sm font-medium text-ink/80 mb-2">Collection order (lower first)</label>
+            <input id="storefront-order" name="storefront_order" type="number" min={0} max={9999} step={1} defaultValue={category?.storefront_order ?? ''} placeholder="Default" className="w-full p-3 bg-panel border border-cream-line rounded-xl"/>
+          </div>
+        </div>
         {/* Category Image */}
         <div>
           <label className="block text-sm font-medium text-ink/80 mb-1.5">
