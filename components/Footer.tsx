@@ -8,13 +8,12 @@ import { useState } from "react";
 import { useToast } from "@/context/ToastContext";
 
 const shopLinks = [
-  { label: "New Drops", href: "/shop?category=new-drops" },
-  { label: "Best Sellers", href: "/shop?category=best-sellers" },
-  { label: "Oversized Tees", href: "/shop?category=oversized-tees" },
-  { label: "Acid Wash", href: "/shop?category=acid-wash" },
-  { label: "Gym Collection", href: "/shop?category=gym-collection" },
-  { label: "Streetwear Collection", href: "/shop?category=streetwear-collection" },
-  { label: "Limited Edition", href: "/shop?category=limited-edition" },
+  {label:"Shop All",href:"/shop"},
+  {label:"New Drops",href:"/shop?drop=latest"},
+  {label:"Gym Tees",href:"/shop?style=gym"},
+  {label:"Streetwear",href:"/shop?style=streetwear"},
+  {label:"Graphic Tees",href:"/shop?style=graphic"},
+  {label:"Acid Wash",href:"/shop?style=acid-wash"},
 ];
 
 const helpLinks = [
@@ -22,7 +21,7 @@ const helpLinks = [
   { label: "Shipping", href: "/policies/shipping" },
   { label: "Returns", href: "/policies/refund" },
   { label: "FAQ", href: "/faq" },
-  { label: "Size Guide", href: "/shop" },
+  { label: "Size Guide", href: "/size-guide" },
 ];
 
 const companyLinks = [

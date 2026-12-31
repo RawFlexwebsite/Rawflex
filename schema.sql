@@ -44,6 +44,8 @@ CREATE TABLE categories (
   description TEXT,
   image_url TEXT,
   count TEXT,
+  storefront_style TEXT CHECK (storefront_style IN ('gym','streetwear','graphic','acid-wash')),
+  storefront_order INTEGER CHECK (storefront_order >= 0),
   is_active BOOLEAN DEFAULT true,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -55,6 +57,9 @@ CREATE TABLE products (
   name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
   category_id TEXT REFERENCES categories(id),
+  audience TEXT CHECK (audience IN ('men','women','unisex')),
+  collection_keys TEXT[] NOT NULL DEFAULT '{}' CHECK (collection_keys <@ ARRAY['gym','streetwear','graphic','acid-wash']::text[]),
+  published_at TIMESTAMPTZ,
   price NUMERIC NOT NULL,
   "oldPrice" NUMERIC,
   featured_image_url TEXT,
@@ -361,6 +366,7 @@ CREATE TABLE coupons (
 
 -- 16. Settings Table (for shipping, announcements, etc.)
 CREATE TABLE settings (
+  homepage_section_order TEXT[],
   id TEXT PRIMARY KEY DEFAULT 'site_settings',
   shipping JSONB DEFAULT '{"flat_rate": 99, "free_threshold": 1999, "cod_charge": 50, "online_discount": 0}'::jsonb,
   announcements JSONB DEFAULT '[]'::jsonb,
@@ -646,3 +652,16 @@ CREATE POLICY "Admins can manage coupons" ON coupons FOR ALL USING (is_admin()) 
 
 DROP POLICY IF EXISTS "Admins can manage reviews" ON reviews;
 CREATE POLICY "Admins can manage reviews" ON reviews FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+
+-- First-publication timestamp for New Drops
+CREATE OR REPLACE FUNCTION public.rawflex_set_published_at() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+  IF NEW.is_active = true AND NEW.published_at IS NULL THEN
+    NEW.published_at := now();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS rawflex_product_published_at ON public.products;
+CREATE TRIGGER rawflex_product_published_at BEFORE INSERT OR UPDATE ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.rawflex_set_published_at();

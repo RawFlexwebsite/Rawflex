@@ -46,6 +46,8 @@ export interface Category {
   is_active: boolean
   created_at: string
   updated_at: string
+  storefront_style?: string | null
+  storefront_order?: number | null
 }
 
 // ─── Products ────────────────────────────────────────────────
@@ -76,6 +78,9 @@ export interface Product {
   size_chart_cloudinary_public_id: string | null
   created_at: string
   updated_at: string
+  audience?: string | null
+  collection_keys?: string[]
+  published_at?: string | null
 }
 
 // ─── Product Variants ────────────────────────────────────────
@@ -220,6 +225,7 @@ export interface SizeChart {
   is_active: boolean
   created_at: string
   updated_at: string
+  measurements?: {size:string;chest:number;length:number}[]
 }
 
 // ─── Announcements ───────────────────────────────────────────

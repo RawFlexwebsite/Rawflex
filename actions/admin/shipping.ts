@@ -15,6 +15,7 @@ export async function getShippingSettings() {
   const { data, error } = await supabase
     .from('settings')
     .select('shipping')
+    .eq('id','site_settings')
     .single()
 
   if (error || !data?.shipping) {
@@ -63,5 +64,6 @@ export async function updateShippingSettings(
   }
 
   revalidatePath('/admin/settings/shipping')
+  revalidatePath('/policies/shipping')
   return { success: true }
 }

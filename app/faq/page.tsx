@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -64,7 +65,9 @@ export default async function FAQPage() {
                         </span>
                       </summary>
                       <div className="px-6 pb-6 text-ink/70 text-sm md:text-[15px] leading-relaxed border-t border-cream-line/50 mx-6 pt-4">
-                        {faq.answer}
+                        {/delivery|shipping|dispatch|ship.*order/i.test(faq.question) && /how long|when|take|time/i.test(faq.question) ? (
+                          <>Standard orders are processed in 2–3 business days. Delivery time depends on the destination. <Link href="/policies/shipping" className="underline">See the Shipping &amp; Delivery Policy.</Link></>
+                        ) : faq.answer}
                       </div>
                     </details>
                   ))

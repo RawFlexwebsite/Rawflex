@@ -8,6 +8,7 @@ import Image from 'next/image'
 import { Save, ArrowLeft, Image as ImageIcon, Loader2, X, Ruler } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
 import type { Category, Product } from '@/types/database'
+import {STYLES} from '@/lib/catalog'
 
 type OtherProduct = Pick<Product, 'id' | 'name' | 'color_group_id' | 'color_name'>
 
@@ -123,7 +124,7 @@ export default function ProductForm({ product, categories, otherProducts = [], o
                   required
                   maxLength={255}
                   defaultValue={product?.name || ''}
-                  placeholder="e.g. Premium Front Open Abaya"
+                  placeholder="e.g. RAWFLEX Signature Oversized Tee"
                   className="w-full px-4 py-2.5 rounded-xl border border-cream-line bg-panel text-ink placeholder:text-ink/30 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 transition-all duration-200"
                 />
                 <p className="text-xs text-ink/40 mt-1.5">
@@ -137,7 +138,7 @@ export default function ProductForm({ product, categories, otherProducts = [], o
                   htmlFor="product-category"
                   className="block text-sm font-medium text-ink/80 mb-1.5"
                 >
-                  Category <span className="text-red-500">*</span>
+                  Primary design category <span className="text-red-500">*</span>
                 </label>
                 <select
                   id="product-category"
@@ -155,6 +156,19 @@ export default function ProductForm({ product, categories, otherProducts = [], o
                 </select>
               </div>
             </div>
+
+            <div>
+              <label htmlFor="audience" className="block text-sm font-medium text-ink/80 mb-2">Shop audience</label>
+              <select id="audience" name="audience" defaultValue={product?.audience || ''} className="w-full px-4 py-2 rounded-lg bg-panel border border-cream-line">
+                <option value="">Not specified (Shop All only, unless primary category specifies audience)</option>
+                <option value="men">Men</option><option value="women">Women</option><option value="unisex">Unisex</option>
+              </select>
+            </div>
+            <fieldset className="border border-cream-line rounded-xl p-4">
+              <legend className="text-sm font-semibold text-ink px-2">Additional storefront collections</legend>
+              <p className="text-xs text-ink/60 mb-3">Your primary category is retained. Select any other collection where this same product should appear.</p>
+              <div className="grid grid-cols-2 gap-3">{STYLES.map(style=><label key={style.id} className="text-sm text-ink flex gap-2 items-center"><input type="checkbox" name="collection_keys" value={style.id} defaultChecked={product?.collection_keys?.includes(style.id) || false}/>{style.name}</label>)}</div>
+            </fieldset>
 
             {/* Base Price */}
             <div>

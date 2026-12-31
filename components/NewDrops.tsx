@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCart } from "@/context/CartContext";
+
 import { cloudinaryLoaderFor } from "@/lib/cloudinaryImage";
 
 interface NewDropProduct {
@@ -34,31 +34,23 @@ export default function NewDrops({
   products?: NewDropProduct[];
   categoryId?: string;
 }) {
-  const { addToCart } = useCart();
-  const items = products.slice(0, 4);
-  const allDropsHref = categoryId ? `/shop?category=${categoryId}` : "/shop";
 
+  const items = products.slice(0, 4);
+  const allDropsHref = "/shop?drop=latest";
+
+  if (!items.length) return null;
   return (
     <section id="new-drops" className="relative pt-4 pb-10 md:pt-5 md:pb-14 bg-[#0a0909]">
       <div className="max-w-wrap mx-auto px-4 sm:px-5 md:px-8">
-        <div className="grid lg:grid-cols-[220px_1fr] xl:grid-cols-[260px_1fr] gap-6 lg:gap-8 xl:gap-10 items-center">
+        <div className="space-y-6">
           {/* Left copy */}
-          <div className="lg:sticky lg:top-28">
+          <div className="flex items-center justify-between gap-4">
             <h2 className="font-display font-black text-2xl sm:text-3xl md:text-4xl text-white uppercase leading-[1.05]">
               New Drops
             </h2>
-            <p className="mt-3 sm:mt-4 text-white/50 text-sm sm:text-base leading-relaxed">
-              Fresh styles.
-              <br />
-              Limited pieces.
-              <br />
-              Get yours before
-              <br />
-              it&apos;s gone.
-            </p>
             <Link
               href={allDropsHref}
-              className="mt-5 sm:mt-6 inline-flex items-center gap-2 text-[#D4A82C] font-bold text-[12px] sm:text-[13px] tracking-[0.12em] uppercase hover:gap-3 transition-all"
+              className="inline-flex items-center gap-2 text-[#D4A82C] font-bold text-[12px] sm:text-[13px] tracking-[0.12em] uppercase hover:gap-3 transition-all"
             >
               View all drops
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -68,7 +60,7 @@ export default function NewDrops({
           </div>
 
           {/* Product cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
             {items.map((p) => {
               const price = p.sale_price && p.sale_price < p.price ? p.sale_price : p.price;
               return (
@@ -81,7 +73,7 @@ export default function NewDrops({
                       loader={cloudinaryLoaderFor(p.image_url)}
                       sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
                       onError={handleProductImageError}
-                      className="absolute inset-0 h-full w-full object-fill"
+                      className="absolute inset-0 h-full w-full object-cover"
                     />
                     <span className="absolute top-3 left-3 px-2 py-1 bg-[#D4A82C] text-[#0a0909] text-[10px] font-bold uppercase tracking-wider">
                       New
@@ -97,24 +89,7 @@ export default function NewDrops({
                       <span className="text-white font-bold text-[15px]">
                         {formatINR(price)}
                       </span>
-                      <button
-                        onClick={() =>
-                          addToCart({
-                            id: p.id,
-                            name: p.name,
-                            price,
-                            image_url: p.image_url,
-                            category_name: p.category_name || "New Drops",
-                            variant_id: p.variant_id || undefined,
-                          })
-                        }
-                        aria-label="Add to cart"
-                        className="flex items-center justify-center w-8 h-8 shrink-0 border border-[#D4A82C] text-[#D4A82C] hover:bg-[#D4A82C] hover:text-[#0a0909] transition-colors"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                        </svg>
-                      </button>
+                      <Link href={`/shop/${p.slug || p.id}`} className="text-[#D4A82C] text-xs font-semibold">Choose size →</Link>
                     </div>
                   </div>
                 </div>
